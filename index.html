@@ -94,7 +94,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
       <select id="tmodel"><option value="openai">openai</option></select>
       <label for="imodel">Model obrazów</label>
       <select id="imodel"><option value="flux">flux</option></select>
-      <p class="hint">Na listach są tylko modele, które opłacisz darmowym saldem.</p>
+      <p class="hint">Na listach są tylko modele, które opłacisz darmowym saldem. Ceny w pollenach (1 pollen ≈ 1 USD).</p>
 
       <label>Format</label>
       <div class="pills" id="formats"></div>
@@ -160,7 +160,23 @@ pills($('formats'),FORMATS,format,it=>{format=it.id;$('w').value=it.w;$('h').val
 
 function freeList(d,cat){
   const all=(Array.isArray(d)?d:(d.data||[])).filter(m=>m&&typeof m==='object'&&(m.name||m.id));
-  return all.filter(m=>!(m.paid_only||m.paidOnly)&&!m.community&&(!cat||!m.category||m.category===cat)&&(!m.output_modalities||m.output_modalities.includes(cat))).map(m=>({id:m.name||m.id,label:(m.title||m.name||m.id)+(m.health&&m.health.status&&m.health.status!=='healthy'?' · niestabilny':'')}));
+  return all.filter(m=>!(m.paid_only||m.paidOnly)&&!m.community&&(!cat||!m.category||m.category===cat)&&(!m.output_modalities||m.output_modalities.includes(cat))).map(m=>{const c=cost(m,cat);return{id:m.name||m.id,label:(m.title||m.name||m.id)+(c?' · '+c:'')+(m.health&&m.health.status&&m.health.status!=='healthy'?' · niestabilny':'')}});
+}
+// cena z /models w pollenach (1 pollen ≈ 1 USD)
+const num=v=>(+v).toLocaleString('pl-PL',{maximumSignificantDigits:3});
+function cost(m,cat){
+  const p=m.pricing||{},u=m.pricing_units||{},fee=(m.pricing_adjustments||[]).find(a=>a.unit==='generation');
+  const extra=fee?' + '+num(fee.price)+' za obraz':'';
+  if(cat==='image'){
+    const v=p.completionImageTokens;if(v==null)return '';
+    const U=u.completionImageTokens;
+    if(U&&U.unit==='megapixel')return num(v*(U.quantity||1))+' za MP'+extra;
+    if(m.flat_rate)return num(v)+' za obraz'+extra;
+    return 'wg tokenów, '+num(v*1e6)+' za 1M tok. obrazu';
+  }
+  const i=p.promptTextTokens,o=p.completionTextTokens;
+  if(i==null&&o==null)return '';
+  return 'za 1M tok.: '+num((i||0)*1e6)+' wej. / '+num((o||0)*1e6)+' wyj.';
 }
 function fill(sel,list,prefs,saveKey){
   if(!list.length)return;
