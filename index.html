@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kreator obrazów AI</title>
+<style>
+:root{--bg:#0c0a0a;--panel:#161212;--panel2:#1d1717;--line:#2e2424;--ink:#efe8e4;--mute:#a89b95;--acc:#e0572a;--ok:#6fbf73}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(1100px 480px at 85% -10%,#3a1410 0,transparent 60%),var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1280px;margin:0 auto;padding:26px max(4vw,16px) 48px}
+h1{font-size:clamp(26px,3.2vw,38px);line-height:1.1;margin:0 0 4px}
+.sub{color:var(--mute);margin:0 0 20px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,330px);gap:18px}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+.card+.card{margin-top:18px}
+h2{font-size:15px;margin:0 0 10px;color:var(--mute);font-weight:600}
+label{display:block;font-size:14px;color:var(--mute);margin:14px 0 6px}
+label.first{margin-top:0}
+input,select,textarea{width:100%;font:16px/1.4 inherit;color:var(--ink);background:#0f0c0c;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+textarea{resize:vertical}
+#idea{min-height:84px}#prompt{min-height:170px;font-size:14px}#change{min-height:60px}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.chk{display:flex;gap:8px;align-items:center;color:var(--mute);font-size:14px;margin-top:8px}
+.chk input{width:auto}.chk label{margin:0}
+button{min-height:44px;font:600 15px inherit;border-radius:10px;border:0;padding:10px 16px;cursor:pointer;color:#fff;background:linear-gradient(180deg,#e8652f,#b8361a)}
+button.sec{background:var(--panel2);color:var(--ink);border:1px solid var(--line)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.pills{display:flex;flex-wrap:wrap;gap:8px}
+.pill{min-height:38px;padding:6px 12px;font-weight:500;font-size:14px;background:var(--panel2);border:1px solid var(--line);color:var(--ink)}
+.pill[aria-pressed=true]{background:#3a1d14;border-color:var(--acc)}
+#status{margin-top:12px;color:var(--mute);min-height:1.5em}
+#status.err{color:#ff8a7a}#status.ok{color:var(--ok)}
+.stage{margin-top:18px;background:#000;border:1px solid var(--line);border-radius:14px;overflow:hidden;display:grid;place-items:center;min-height:260px}
+.stage img{max-width:100%;max-height:78vh;display:block}
+.ph{color:var(--mute);padding:30px;text-align:center}
+.hint{font-size:13px;color:var(--mute);margin:8px 0 0}
+.hint a{color:var(--acc)}
+.hist{display:flex;gap:10px;overflow-x:auto;padding:4px 0 6px;margin-top:10px}
+.hist button{flex:none;padding:0;width:118px;height:80px;min-height:0;border-radius:8px;overflow:hidden;background:#000;border:2px solid var(--line)}
+.hist button[aria-current=true]{border-color:var(--acc)}
+.hist img{width:100%;height:100%;object-fit:cover;display:block}
+.empty{color:var(--mute);font-size:14px}
+</style>
+</head>
+<body>
+<main>
+<h1>Kreator obrazów AI</h1>
+<p class="sub">Opisz pomysł po polsku. Model tekstowy rozpisze go na szczegółowy prompt, a model obrazów go wygeneruje. Potem możesz poprawiać zwykłymi słowami.</p>
+
+<div class="grid">
+  <div>
+    <div class="card">
+      <label for="idea" class="first">1. Twój pomysł (po polsku, krótko)</label>
+      <textarea id="idea" placeholder="np. nieumarły rycerz z pochodnią idzie mrocznym korytarzem w lochach, realistycznie, prawie całkiem ciemno"></textarea>
+
+      <label>Styl</label>
+      <div class="pills" id="styles"></div>
+
+      <div class="actions">
+        <button id="enhanceGo">Ulepsz i generuj</button>
+        <button id="enhance" class="sec">Tylko ulepsz opis</button>
+      </div>
+
+      <label for="prompt">2. Szczegółowy prompt (możesz go edytować)</label>
+      <textarea id="prompt" placeholder="Tu pojawi się rozbudowany opis po angielsku."></textarea>
+      <div class="actions">
+        <button id="gen">Generuj z tego opisu</button>
+        <button id="variant" class="sec">Nowy wariant</button>
+        <button id="copy" class="sec">Kopiuj prompt</button>
+      </div>
+
+      <label for="change">3. Co zmienić? (po polsku)</label>
+      <textarea id="change" placeholder="np. postać dalej od kamery, ciemniejsze tło, hełm bardziej fantasy, miecz u pasa"></textarea>
+      <div class="actions">
+        <button id="refine">Popraw i generuj</button>
+      </div>
+      <div id="status" role="status"></div>
+    </div>
+  </div>
+
+  <div>
+    <div class="card">
+      <h2>Ustawienia</h2>
+      <label for="key" class="first">Klucz API Pollinations</label>
+      <input id="key" type="password" autocomplete="off" placeholder="sk_…">
+      <div class="chk"><input id="remember" type="checkbox"><label for="remember">Zapamiętaj w tej przeglądarce</label></div>
+      <p class="hint">Klucz utworzysz na <a href="https://enter.pollinations.ai" target="_blank" rel="noopener">enter.pollinations.ai</a>. Trafia tylko do gen.pollinations.ai.</p>
+
+      <label for="tmodel">Model tekstowy (ulepszanie)</label>
+      <select id="tmodel"><option value="openai">openai</option></select>
+      <label for="imodel">Model obrazów</label>
+      <select id="imodel"><option value="flux">flux</option></select>
+      <p class="hint">Na listach są tylko modele, które opłacisz darmowym saldem.</p>
+
+      <label>Format</label>
+      <div class="pills" id="formats"></div>
+      <div class="row">
+        <div><label for="w">Szerokość docelowa</label><input id="w" type="number" min="256" step="8"></div>
+        <div><label for="h">Wysokość</label><input id="h" type="number" min="256" step="8"></div>
+      </div>
+      <label for="seed">Seed (pusty = losowy)</label>
+      <input id="seed" type="number" placeholder="np. 42">
+      <div class="chk"><input id="keepSeed" type="checkbox"><label for="keepSeed">Zachowaj seed przy poprawkach</label></div>
+    </div>
+  </div>
+</div>
+
+<div class="stage" id="stage"><div class="ph">Tu pojawi się obraz</div></div>
+<div class="actions">
+  <button id="saveOrig" class="sec" disabled>Zapisz oryginał</button>
+  <button id="saveTarget" class="sec" disabled>Zapisz w rozmiarze docelowym</button>
+</div>
+<div class="card" style="margin-top:18px">
+  <h2>Historia tej sesji</h2>
+  <div class="hist" id="hist"><span class="empty">Wygenerowane obrazy pojawią się tutaj. Kliknij miniaturę, żeby wrócić do jej promptu.</span></div>
+</div>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const API='https://gen.pollinations.ai';
+const STYLES=[
+  {id:'photo',name:'Realistyczne zdjęcie',hint:'photorealistic photograph, real camera and lens details, natural lighting, true-to-life textures'},
+  {id:'cine',name:'Filmowy CGI',hint:'hyper-realistic cinematic game trailer CGI, Unreal Engine 5 path-traced render, dramatic film lighting'},
+  {id:'paint',name:'Malarstwo cyfrowe',hint:'highly detailed digital painting, painterly brushwork, concept art'},
+  {id:'fantasy',name:'Mroczne fantasy',hint:'dark fantasy art, moody low-key lighting, rich atmosphere, high contrast'},
+  {id:'anime',name:'Anime',hint:'modern anime illustration, clean line art, cel shading, vibrant colors'},
+  {id:'none',name:'Bez stylu',hint:''}
+];
+const FORMATS=[
+  {id:'uw',name:'Tapeta 21:9',w:3440,h:1440},
+  {id:'hd',name:'16:9',w:2560,h:1440},
+  {id:'por',name:'Pion 2:3',w:1024,h:1536},
+  {id:'sq',name:'Kwadrat',w:1024,h:1024},
+  {id:'ph',name:'Telefon',w:1080,h:2340}
+];
+let style='photo',format='uw',cur=null;const history=[];
+
+const status=(t,c)=>{$('status').textContent=t;$('status').className=c||''};
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
+
+function pills(el,items,sel,onPick){
+  el.innerHTML='';
+  for(const it of items){const b=document.createElement('button');b.type='button';b.className='pill';b.textContent=it.name;b.setAttribute('aria-pressed',it.id===sel);b.onclick=()=>{for(const x of el.children)x.setAttribute('aria-pressed','false');b.setAttribute('aria-pressed','true');onPick(it)};el.appendChild(b)}
+}
+pills($('styles'),STYLES,style,it=>{style=it.id;store.set('kr_style',style)});
+pills($('formats'),FORMATS,format,it=>{format=it.id;$('w').value=it.w;$('h').value=it.h;store.set('kr_format',format)});
+
+// restore settings
+{const k=store.get('polli_key');if(k){$('key').value=k;$('remember').checked=true}
+ const s=store.get('kr_style');if(s&&STYLES.some(x=>x.id===s)){style=s;pills($('styles'),STYLES,style,it=>{style=it.id;store.set('kr_style',style)})}
+ const f=store.get('kr_format');if(f&&FORMATS.some(x=>x.id===f))format=f;
+ const F=FORMATS.find(x=>x.id===format);$('w').value=F.w;$('h').value=F.h;
+ pills($('formats'),FORMATS,format,it=>{format=it.id;$('w').value=it.w;$('h').value=it.h;store.set('kr_format',format)});}
+
+function freeList(d,cat){
+  const all=(Array.isArray(d)?d:(d.data||[])).filter(m=>m&&typeof m==='object'&&(m.name||m.id));
+  return all.filter(m=>!(m.paid_only||m.paidOnly)&&!m.community&&(!cat||!m.category||m.category===cat)&&(!m.output_modalities||m.output_modalities.includes(cat))).map(m=>({id:m.name||m.id,label:(m.title||m.name||m.id)+(m.health&&m.health.status&&m.health.status!=='healthy'?' · niestabilny':'')}));
+}
+function fill(sel,list,prefs,saveKey){
+  if(!list.length)return;
+  sel.innerHTML='';for(const m of list){const o=document.createElement('option');o.value=m.id;o.textContent=m.label;sel.appendChild(o)}
+  sel.value=[store.get(saveKey),...prefs].find(v=>v&&list.some(m=>m.id===v))||list[0].id;
+  sel.onchange=()=>store.set(saveKey,sel.value);
+}
+(async()=>{
+  try{const r=await fetch(API+'/image/models');if(r.ok)fill($('imodel'),freeList(await r.json(),'image'),['microsoft/mai-image-2.6','black-forest-labs/flux.1.1-pro','tongyi-mai/z-image-turbo'],'polli_model')}catch(e){}
+  try{const r=await fetch(API+'/text/models');if(r.ok)fill($('tmodel'),freeList(await r.json(),'text'),['openai/gpt-5.4-mini','openai/gpt-5.4-nano','deepseek/deepseek-v4.1-flash','openai'],'kr_tmodel')}catch(e){}
+})();
+
+function key(){
+  const k=$('key').value.trim();
+  if(!k){status('Wklej klucz API w ustawieniach.','err');return null}
+  store.set('polli_key',$('remember').checked?k:null);
+  return k;
+}
+function busy(on){for(const id of ['enhanceGo','enhance','gen','variant','refine'])$(id).disabled=on}
+
+const SYSTEM=`You are an expert prompt writer for AI image generators.
+Turn the user's idea (usually written in Polish) into ONE detailed English image prompt of 120-220 words.
+Cover: subject and pose, composition and camera framing, environment with foreground/midground/background, lighting, color palette, materials and textures, mood, and the requested style.
+Write concrete visual descriptions, not abstract praise. Keep everything the user asked for; do not add things that contradict it.
+Design original characters and designs: never name or reproduce copyrighted characters, franchises, brands, logos or real people; describe an original look in the same general spirit instead.
+Keep content non-explicit.
+End with: "No text, no logos."
+Reply with the prompt only, no quotes, no explanations.`;
+
+async function chat(messages){
+  const k=key();if(!k)throw new Error('');
+  const r=await fetch(API+'/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+k},body:JSON.stringify({model:$('tmodel').value,messages,max_tokens:900})});
+  if(!r.ok){let m='';try{const j=await r.json();m=j.error?.message||j.message||''}catch(e){}throw new Error('Model tekstowy: błąd '+r.status+(m?': '+m:''))}
+  const j=await r.json();
+  const t=(j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content||'').trim().replace(/^["“]|["”]$/g,'');
+  if(!t)throw new Error('Model tekstowy nie zwrócił opisu. Wybierz inny model tekstowy.');
+  return t;
+}
+function styleHint(){const s=STYLES.find(x=>x.id===style);return s&&s.hint?'Requested style: '+s.hint+'.':'No specific style requested.'}
+function fmtHint(){const W=+$('w').value,H=+$('h').value;return 'Image format: '+(W>H*1.6?'ultra-wide panoramic':W>H?'landscape':W<H?'vertical portrait':'square')+' ('+W+'x'+H+').'}
+
+async function enhance(){
+  const idea=$('idea').value.trim();
+  if(!idea){status('Wpisz pomysł w polu 1.','err');return false}
+  status('Rozpisuję opis…');
+  const p=await chat([{role:'system',content:SYSTEM},{role:'user',content:'Idea: '+idea+'\n'+styleHint()+'\n'+fmtHint()}]);
+  $('prompt').value=p;status('Opis gotowy.','ok');return true;
+}
+async function refine(){
+  const prev=$('prompt').value.trim(),ch=$('change').value.trim();
+  if(!prev){status('Najpierw utwórz opis w kroku 1.','err');return false}
+  if(!ch){status('Napisz w polu 3, co zmienić.','err');return false}
+  status('Nanoszę poprawki na opis…');
+  const p=await chat([{role:'system',content:SYSTEM+'\nYou will receive an existing prompt and a requested change. Rewrite the full prompt applying the change precisely, keeping everything else the user liked.'},{role:'user',content:'Existing prompt:\n'+prev+'\n\nRequested change (Polish): '+ch+'\n'+styleHint()+'\n'+fmtHint()}]);
+  $('prompt').value=p;$('change').value='';return true;
+}
+
+function sizes(W,H){
+  const r=W/H,out=[[W,H]],seen=new Set([W+'x'+H]);
+  for(const L of [2560,2048,1840,1536,1280,1024]){
+    let w,h;if(r>=1){w=L;h=Math.round(L/r/8)*8}else{h=L;w=Math.round(L*r/8)*8}
+    if(Math.max(w,h)>=Math.max(W,H))continue;
+    const k=w+'x'+h;if(!seen.has(k)){seen.add(k);out.push([w,h])}
+  }
+  // sizes with both sides >= 768 first (some models need it), then smaller ones
+  return [out[0],...out.slice(1).sort((a,b)=>(Math.min(...b)>=768)-(Math.min(...a)>=768))];
+}
+
+async function generate(newSeed){
+  const k=key();if(!k)return;
+  const prompt=$('prompt').value.trim();
+  if(!prompt){status('Brak opisu do wygenerowania.','err');return}
+  let seed=$('seed').value.trim();
+  if(newSeed||!seed){seed=String(Math.floor(Math.random()*1e9));$('seed').value=seed}
+  const W=+$('w').value||1024,H=+$('h').value||1024;
+  let r=null,msg='',used=null;const t0=Date.now();
+  for(const [w,h] of sizes(W,H)){
+    status('Generuję '+w+'×'+h+'… to może potrwać do minuty.');
+    const p=new URLSearchParams({model:$('imodel').value,width:w,height:h,seed,nologo:'true'});
+    r=await fetch(API+'/image/'+encodeURIComponent(prompt)+'?'+p,{headers:{Authorization:'Bearer '+k}});
+    if(r.ok){used=[w,h];break}
+    msg='';try{const j=await r.json();msg=j.error?.message||j.message||JSON.stringify(j)}catch(e){msg=await r.text().catch(()=>'')}
+    if([401,402,403,429].includes(r.status)||/moderation|refusal|budget/i.test(msg))break;
+  }
+  if(!r||!r.ok){
+    let extra='';if(/moderation|refusal/i.test(msg))extra=' Moderacja tego modelu odrzuciła opis. Złagodź słownictwo albo wybierz inny model.';
+    if(/budget/i.test(msg))extra=' Kluczowi skończył się budżet. Zwiększ go na enter.pollinations.ai.';
+    throw new Error('Model obrazów: błąd '+(r?r.status:'')+(msg?': '+msg:'')+extra);
+  }
+  const blob=await r.blob(),url=URL.createObjectURL(blob);
+  const img=await new Promise((ok,bad)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>bad(new Error('Nie udało się odczytać obrazu.'));i.src=url});
+  cur={img,url,prompt,seed,W,H,model:$('imodel').value};
+  history.unshift(cur);show(cur);renderHist();
+  status('Gotowe w '+Math.round((Date.now()-t0)/1000)+' s · '+img.naturalWidth+'×'+img.naturalHeight+' px · seed '+seed+'.','ok');
+}
+function show(it){const st=$('stage');st.innerHTML='';st.appendChild(it.img);$('saveOrig').disabled=$('saveTarget').disabled=false}
+function renderHist(){
+  const el=$('hist');el.innerHTML='';
+  for(const it of history){const b=document.createElement('button');b.type='button';b.title='seed '+it.seed;b.setAttribute('aria-current',it===cur);const i=document.createElement('img');i.src=it.url;i.alt='';b.appendChild(i);
+    b.onclick=()=>{cur=it;show(it);$('prompt').value=it.prompt;$('seed').value=it.seed;renderHist();status('Przywrócono obraz i jego prompt (seed '+it.seed+').')};el.appendChild(b)}
+}
+function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove()}
+$('saveOrig').onclick=async()=>{if(!cur)return;const b=await fetch(cur.url).then(r=>r.blob());download(b,'obraz-'+cur.seed+'.'+((b.type.split('/')[1]||'jpg').replace('jpeg','jpg')))};
+$('saveTarget').onclick=()=>{
+  if(!cur)return;const W=cur.W,H=cur.H,c=document.createElement('canvas');c.width=W;c.height=H;
+  const x=c.getContext('2d');x.imageSmoothingQuality='high';
+  const im=cur.img,s=Math.max(W/im.naturalWidth,H/im.naturalHeight),dw=im.naturalWidth*s,dh=im.naturalHeight*s;
+  x.drawImage(im,(W-dw)/2,(H-dh)/2,dw,dh);c.toBlob(b=>download(b,'obraz-'+W+'x'+H+'-'+cur.seed+'.png'),'image/png');
+};
+
+const run=fn=>async()=>{busy(true);try{await fn()}catch(e){if(e.message)status(e.message,'err')}finally{busy(false)}};
+$('enhance').onclick=run(enhance);
+$('enhanceGo').onclick=run(async()=>{if(await enhance())await generate(true)});
+$('gen').onclick=run(()=>generate(false));
+$('variant').onclick=run(()=>generate(true));
+$('refine').onclick=run(async()=>{if(await refine())await generate(!$('keepSeed').checked)});
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('prompt').value);status('Skopiowano prompt.','ok')}catch(e){$('prompt').select();status('Zaznaczyłem prompt. Skopiuj go Ctrl+C.')}};
+}
+</script>
+</body>
+</html>
